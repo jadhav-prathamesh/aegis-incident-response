@@ -184,7 +184,7 @@ Slide 12: THANK YOU
 Thank you for your time and consideration.
 
 Questions?
-Contact: [Submission for TCS RIO Contest]
+Contact: [Submission for Hackathon RIO Contest]
 
 Aegis — Multi-Agent AI for Autonomous Incident Response
 Open source • MIT license • Built on LangGraph • 93 tests passing

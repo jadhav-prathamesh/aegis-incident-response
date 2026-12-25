@@ -1,4 +1,4 @@
-FROM python:3.11-slim AS base
+FROM python:3.12-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -18,8 +18,8 @@ RUN pip install --upgrade pip && \
     pip install fastapi uvicorn pydantic pydantic-settings \
     langchain-core langchain-openai langgraph \
     sqlalchemy[asyncio] asyncpg \
-    redis structlog \
-    openai pgvector streamlit
+    redis structlog httpx \
+    openai chromadb pgvector streamlit plotly
 
 COPY src/ src/
 

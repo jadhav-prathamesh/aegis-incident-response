@@ -8,7 +8,7 @@ This is the complete documentation suite for **Aegis — "Multi-Agent AI Inciden
 
 ```
 docs/                          # GitHub open-source documentation (20 files)
-contest/                       # TCS RiO contest submission
+contest/                       # Hackathon RiO contest submission
 ├── source/                    # Contest source documents (15 files)
 ├── prompts/                   # Regeneration prompts (7 files)
 ├── review/                    # Review checklists
