@@ -1,22 +1,23 @@
 <div align="center">
-  <h1>Aegis 🛡️</h1>
-  <p><strong>Multi-Agent AI Incident Response Platform</strong></p>
-  <p><em>Stop chasing production fires. Let AI handle the runbook.</em></p>
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,50:4c1d95,100:2563eb&height=175&section=header&text=Aegis%20%E2%80%94%20Multi-Agent%20Incident%20Response&fontSize=30&fontColor=ffffff&fontAlignY=38&desc=5-Agent%20LangGraph%20Orchestration%20%C2%B7%20FastAPI%20%C2%B7%20Hybrid%20Vector%20Search%20%C2%B7%20Streamlit&descSize=14&descColor=e0e7ff&descAlignY=63" width="100%" alt="Aegis Banner"/>
+
+  <br/>
+
+  [![CI](https://github.com/jadhav-prathamesh/aegis-incident-response/actions/workflows/ci.yml/badge.svg?style=for-the-badge)](https://github.com/jadhav-prathamesh/aegis-incident-response/actions/workflows/ci.yml)
+  [![Tests](https://img.shields.io/badge/tests-93%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
+  [![Explore the diagram](https://img.shields.io/badge/Explore%20the%20diagram-GitDiagram-6d28d9?style=for-the-badge&logo=mermaid&logoColor=white)](https://gitdiagram.com/jadhav-prathamesh/aegis-incident-response)
+  [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
+  [![Agents](https://img.shields.io/badge/agents-5-8b5cf6?style=for-the-badge)](src/agents/)
+  [![License](https://img.shields.io/badge/license-Apache%202.0-f59e0b?style=for-the-badge)](LICENSE)
+
+  <p><em>Automating incident detection, root-cause planning, safe remediation, and validation with 5 specialized agents.</em></p>
 
   <p>
-    <a href="#-why-aegis"><strong>Why Aegis?</strong></a> •
-    <a href="#-architecture"><strong>Architecture</strong></a> •
-    <a href="#-quick-start"><strong>Quick Start</strong></a> •
-    <a href="#-api-overview"><strong>API</strong></a> •
-    <a href="#-contributing"><strong>Contributing</strong></a>
-  </p>
-
-  <p>
-    <img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12+">
-    <img src="https://img.shields.io/badge/license-Apache%202.0-green" alt="Apache 2.0">
-    <img src="https://img.shields.io/badge/tests-54%20passing-brightgreen" alt="54 tests passing">
-    <img src="https://img.shields.io/badge/agents-5-blueviolet" alt="5 agents">
-    <img src="https://img.shields.io/badge/PRs-welcome-orange" alt="PRs welcome">
+    <a href="#-why-aegis"><strong>Why Aegis?</strong></a> ·
+    <a href="#-architecture"><strong>Architecture</strong></a> ·
+    <a href="#-quick-start"><strong>Quick Start</strong></a> ·
+    <a href="#-api-overview"><strong>API</strong></a> ·
+    <a href="#-configuration"><strong>Config</strong></a>
   </p>
 </div>
 
@@ -58,31 +59,31 @@ That's Aegis. It's an AI-powered platform that automates the entire incident res
 
 ## 🏗️ Architecture
 
-```
-                   ┌─────────────────────────────────────────────────┐
-                   │                   Incident                      │
-                   └──────────┬──────────────────────────────────────┘
-                              │
-                   ┌──────────▼──────────┐
-                   │    Orchestrator     │  ◀── LLM decides what to do
-                   │  (Decision Engine)  │
-                   └──────────┬──────────┘
-                              │
-              ┌───────────────┼───────────────────┐
-              │               │                    │
-    ┌─────────▼───────┐  ┌───▼────────┐  ┌───────▼────────┐
-    │    Planner      │  │  Executor  │  │    Observer    │
-    │  (RCA + Search) │  │ (Actions)  │  │ (Health +      │
-    │                 │  │            │  │  Metrics)      │
-    └─────────┬───────┘  └───┬────────┘  └───────┬────────┘
-              │              │                    │
-              └──────────────┼────────────────────┘
-                             │
-                    ┌────────▼────────┐
-                    │   Validator     │  ◀── Did the fix work?
-                    │  (Tests +       │
-                    │   Compliance)   │
-                    └─────────────────┘
+```mermaid
+flowchart TB
+    classDef trigger fill:#334155,stroke:#94a3b8,color:#ffffff,stroke-width:1.5px
+    classDef brain fill:#6d28d9,stroke:#c4b5fd,color:#ffffff,stroke-width:2px
+    classDef agent fill:#1d4ed8,stroke:#93c5fd,color:#ffffff,stroke-width:1.5px
+    classDef store fill:#0f766e,stroke:#5eead4,color:#ffffff,stroke-width:1.5px
+    classDef verify fill:#047857,stroke:#6ee7b7,color:#ffffff,stroke-width:2px
+
+    Inc["Incoming Incident<br/>REST API / Dashboard"]:::trigger
+    Orch["Orchestrator Agent<br/>LLM Routing + Fallback"]:::brain
+    Plan["Planner Agent<br/>RCA & Hybrid KB Search"]:::agent
+    Exec["Executor Agent<br/>Approval-Gated Actions"]:::agent
+    Obs["Observer Agent<br/>Health, Metrics & Alerts"]:::agent
+    Val["Validator Agent<br/>Synthetic Tests & Compliance"]:::verify
+    Store[("Postgres / Redis /<br/>ChromaDB or pgvector")]:::store
+
+    Inc --> Orch
+    Orch --> Plan
+    Orch --> Exec
+    Orch --> Obs
+    Plan <--> Store
+    Obs <--> Store
+    Plan --> Val
+    Exec --> Val
+    Obs --> Val
 ```
 
 ### The 5 Agents
@@ -108,7 +109,7 @@ That's Aegis. It's an AI-powered platform that automates the entire incident res
 | 📊 **Monitoring** | Prometheus, Grafana |
 | 📈 **Dashboard** | Streamlit |
 | 🐳 **Infrastructure** | Docker, Docker Compose |
-| ✅ **Testing** | pytest (54 tests) |
+| ✅ **Testing** | pytest (**93 tests** verified, + 3 subtests) |
 
 ---
 
@@ -134,7 +135,7 @@ source .venv/bin/activate     # Linux/Mac
 # 3. Install all dependencies
 pip install -e ".[dev]"
 
-# 4. Run all 54 tests
+# 4. Run all 93 tests
 python -m pytest tests/ -v
 
 # 5. Start the API server
@@ -279,10 +280,10 @@ aegis-incident-response/
 │   │
 │   └── main.py             # Application entry point
 │
-├── tests/                  # 54 pytest tests
+├── tests/                  # 93 pytest tests across 8 test modules
 ├── docs/                   # 20 comprehensive documentation files
 ├── config/                 # Prometheus configuration
-├── contest/                # TCS RIO contest submission materials
+├── contest/                # AI Innovation Challenge submission materials
 │
 ├── Dockerfile
 ├── docker-compose.yml
@@ -308,31 +309,45 @@ python -m pytest tests/test_api.py -v
 python -m pytest tests/ --cov=src
 ```
 
-### Test Breakdown
+### Test Files (93 passing tests verified)
 
-| Category | Count | What's tested |
-|----------|-------|---------------|
-| 🧩 Unit | ~30 | Individual agents, services, models |
-| 🔗 Integration | ~15 | API routes, pipeline, approval flow |
-| 🔄 E2E | ~5 | Full incident lifecycle |
-| 💥 Chaos | ~2 | Error handling, timeout recovery |
+| File | Focus |
+|------|-------|
+| `test_agent_orchestrator.py` | Routing decisions, fallbacks, status transitions, LLM errors |
+| `test_agent_pipeline.py` | Observer, Planner, Executor & Validator agent logic |
+| `test_action_dispatcher.py` | Action handlers, dry-run mode, unknown actions |
+| `test_api.py` | Health, Incidents, Approvals, Agents & error chaining |
+| `test_approval.py` | Approval request lifecycle & auto-approval rules |
+| `test_dashboard.py` | Dashboard helpers & incident indexing |
+| `test_planner_search.py` | Seed-corpus fallback, vector DB & PromQL query checks |
+| `test_similar_incidents.py` | Similarity ranking & edge cases |
 
 ---
 
 ## ⚙️ Configuration
 
-Everything is configurable via environment variables or a `.env` file:
+Copy `.env.example` to `.env` and customize values (see [`.env.example`](.env.example) for the complete list):
 
-| Prefix | What it configures | Example |
-|--------|-------------------|---------|
-| `DB_` | PostgreSQL database | `DB_HOST=localhost` |
-| `REDIS_` | Redis cache | `REDIS_PORT=6379` |
-| `VECTOR_DB_` | Vector database | `VECTOR_DB_PROVIDER=chroma` |
-| `LLM_` | LLM provider & model | `LLM_MODEL=gpt-4` |
-| `AGENT_` | Agent behavior | `AGENT_DEFAULT_TIMEOUT=300` |
-| `SECURITY_` | API keys, secrets | `SECURITY_SECRET_KEY=...` |
-| `MONITORING_` | Metrics stack | `MONITORING_PROMETHEUS_URL=...` |
-| `INTEGRATION_` | External services | `INTEGRATION_SLACK_ENABLED=true` |
+| Variable | Default (`.env.example`) | Purpose |
+|----------|--------------------------|---------|
+| `APP_ENV` / `DEBUG` | `development` / `true` | Runtime environment & debug mode |
+| `API_HOST` / `API_PORT` | `0.0.0.0` / `8000` | FastAPI bind address and port |
+| `DATABASE_URL` | `postgresql+asyncpg://...` | Async PostgreSQL connection URI |
+| `REDIS_URL` | `redis://localhost:6379/0` | Redis cache / queue URL |
+| `VECTOR_DB_PROVIDER` | `pgvector` | Vector backend (`pgvector` or ChromaDB) |
+| `LLM_PROVIDER` / `OPENROUTER_MODEL` | `openrouter` / `...nemotron...:free` | LLM provider & model ID |
+| `OPENROUTER_API_KEY` | *(required for live LLM)* | API key (fallback heuristics used when unset) |
+| `SELF_HEALING_APPROVAL_REQUIRED` | `true` | Gate remediation behind human approval |
+| `SELF_HEALING_DRY_RUN` | `true` | Execute actions in dry-run mode by default |
+| `PROMETHEUS_URL` / `SLACK_WEBHOOK_URL` | `http://localhost:9090` / *(unset)* | Observability & alerting endpoints |
+
+---
+
+## ⚠️ Limitations
+
+- **Default in-memory / fallback modes:** Without live Postgres, Redis, ChromaDB, or an LLM API key configured, incident storage and agent routing fall back to local/heuristic modes rather than persistent production backends.
+- **Container stack not verified on authoring host:** Docker is not installed locally, so `docker-compose up` and `Dockerfile` builds should be verified in a Docker environment.
+- **Pydantic v2 deprecation warnings:** 24 `json_encoders` deprecation warnings appear during pytest runs (non-breaking today; flagged for future Pydantic v3 cleanup).
 
 ---
 
@@ -384,6 +399,7 @@ This means you can freely use, modify, and distribute this software, even for co
 ---
 
 <div align="center">
-  <sub>Built with ❤️ for the TCS RIO Contest | Made better by the community</sub>
+  <p>Built by <a href="https://github.com/jadhav-prathamesh">Prathamesh Jadhav</a> · <a href="https://www.linkedin.com/in/prathmesh--jadhav">LinkedIn</a> · <a href="LICENSE">Apache 2.0 License</a></p>
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:2563eb,50:4c1d95,100:0f172a&height=85&section=footer" width="100%" alt="Footer Wave"/>
 </div>
 

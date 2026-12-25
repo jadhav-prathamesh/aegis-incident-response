@@ -7,12 +7,12 @@ Complete file-by-file breakdown of the repository structure.
 
 ## Source Traceability
 
-Root: `/mnt/d/Local AI testing/tcs-rio-submission/`
+Root: `/mnt/d/Local AI testing/Hackathon-rio-submission/`
 
 ## Directory Tree
 
 ```
-tcs-rio-submission/
+Hackathon-rio-submission/
 ├── .env.example                  # Environment variable template
 ├── .gitignore                    # Git exclusion rules
 ├── CHANGELOG.md                  # Version history

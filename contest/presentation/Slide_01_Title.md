@@ -4,7 +4,7 @@
 
 **Aegis — "Multi-Agent AI Incident Response Platform"**
 
-**TCS RiO Contest Submission**
+**Hackathon RiO Contest Submission**
 
 Team: [Team Name]
 Date: [Date]
