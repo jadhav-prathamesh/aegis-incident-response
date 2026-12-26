@@ -4,14 +4,24 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "${PORT:-8000}:8000"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
+      - ENVIRONMENT=development
+      - DEBUG=false
+      - DB_DRIVER=postgresql+asyncpg
       - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USERNAME=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+      - DB_DATABASE=${POSTGRES_DB:-agentic_platform}
       - REDIS_HOST=redis
-      - APP_ENV=development
-      - DEBUG=true
+      - SELF_HEALING_DRY_RUN=${SELF_HEALING_DRY_RUN:-true}
+      - SELF_HEALING_APPROVAL_REQUIRED=${SELF_HEALING_APPROVAL_REQUIRED:-true}
+      - SELF_HEALING_ALLOW_CUSTOM_SCRIPTS=false
+      - VECTOR_DB_EMBEDDING_DIMENSION=1536
     depends_on:
       postgres:
         condition: service_healthy
@@ -19,7 +29,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -98,10 +108,11 @@ services:
     ports:
       - "8501:8501"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
-      - DB_HOST=postgres
-      - REDIS_HOST=redis
+      - API_URL=http://api:8000
+      - SECURITY_API_KEY=${SECURITY_API_KEY:-}
     depends_on:
       api:
         condition: service_healthy

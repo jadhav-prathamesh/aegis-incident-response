@@ -17,4 +17,33 @@ jobs:
           cache: pip
       - run: python -m pip install --upgrade pip
       - run: pip install -e ".[dev]"
+      - run: ruff check --select E,F,W,I,B --ignore E501 src/core/auth.py src/core/audit.py src/core/db_models.py src/core/metrics.py src/core/workflow.py src/api/routes/integrations.py src/dashboard/api_client.py tests/test_phase_a_security.py tests/test_phase_b_features.py
       - run: python -m pytest tests/ -v
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    needs: tests
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -t aegis:ci .
+      - name: Verify non-root user
+        run: |
+          UID_VAL=$(docker run --rm --entrypoint id aegis:ci -u)
+          echo "Container UID: $UID_VAL"
+          test "$UID_VAL" -ne 0
+      - name: Start container and probe /health, /ready, /metrics
+        run: |
+          docker run -d --name aegis-smoke -p 8000:8000 -e ENVIRONMENT=development -e WORKERS=1 aegis:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then
+              echo ""
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/health | grep -q '"healthy"'
+          curl -fsS http://127.0.0.1:8000/ready | grep -q '"connected"'
+          curl -fsS http://127.0.0.1:8000/metrics | grep -q 'aegis_http_requests_total'
+          docker logs aegis-smoke
+          docker rm -f aegis-smoke

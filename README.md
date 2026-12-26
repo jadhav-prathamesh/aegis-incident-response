@@ -3,408 +3,207 @@
 
 <br/>
 
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=8B5CF6&center=true&vCenter=true&width=680&height=44&lines=5%20Specialized%20Agents%3A%20Detect%20-%3E%20Plan%20-%3E%20Act%20-%3E%20Validate;Approval-Gated%20Remediation%20%C2%B7%20Dry-Run%20by%20Default;FastAPI%20%2B%20LangGraph%20%2B%20ChromaDB%20%C2%B7%2093%20Tests%20Passing" alt="Aegis Incident Response Typing Animation"/>
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=8B5CF6&center=true&vCenter=true&width=700&height=44&lines=5%20Agents%3A%20Orchestrate%20-%3E%20Plan%20-%3E%20Approve%20-%3E%20Execute%20-%3E%20Validate;Dry-Run%20Safe%20by%20Default%20%C2%B7%20Persistent%20SQLAlchemy%20%2B%20Audit%20Trail;FastAPI%20%2B%20Prometheus%20%2Fmetrics%20%2B%20117%20Tests%20%2B%20Non-Root%20Docker" alt="Aegis Incident Response Typing Animation"/>
 
   <br/>
 
   [![CI](https://github.com/jadhav-prathamesh/aegis-incident-response/actions/workflows/ci.yml/badge.svg?style=for-the-badge)](https://github.com/jadhav-prathamesh/aegis-incident-response/actions/workflows/ci.yml)
-  [![Tests](https://img.shields.io/badge/tests-93%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
+  [![Tests](https://img.shields.io/badge/tests-117%20passing-10b981?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
   [![Explore the diagram](https://img.shields.io/badge/Explore%20the%20diagram-GitDiagram-6d28d9?style=for-the-badge&logo=mermaid&logoColor=white)](https://gitdiagram.com/jadhav-prathamesh/aegis-incident-response)
   [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
-  [![Agents](https://img.shields.io/badge/agents-5-8b5cf6?style=for-the-badge)](src/agents/)
   [![License](https://img.shields.io/badge/license-Apache%202.0-f59e0b?style=for-the-badge)](LICENSE)
 
-  <p><em>Automating incident detection, root-cause planning, safe remediation, and validation with 5 specialized agents.</em></p>
+  <p><em>An incident-response platform built around FastAPI, LangGraph, persistent SQLAlchemy storage, approval-gated safe automation, Prometheus metrics, and webhook integrations.</em></p>
 
   <p>
-    <a href="#-why-aegis"><strong>Why Aegis?</strong></a> ·
     <a href="#-architecture"><strong>Architecture</strong></a> ·
+    <a href="#-what-works-out-of-the-box-vs-external-setup"><strong>Scope & Status</strong></a> ·
     <a href="#-quick-start"><strong>Quick Start</strong></a> ·
     <a href="#-api-overview"><strong>API</strong></a> ·
-    <a href="#-configuration"><strong>Config</strong></a>
+    <a href="#-configuration"><strong>Config</strong></a> ·
+    <a href="#-running-tests"><strong>Tests</strong></a>
   </p>
 </div>
 
 ---
 
-## 💭 Why Aegis?
+## 🎯 The Problem
 
-**You're on-call at 2 AM.** PagerDuty screams — production is down. You scramble to understand the error, dig through logs, search runbooks, apply a fix, monitor recovery, and verify everything's clean. By the time you're done, it's 4 AM and you've got a post-mortem to write.
-
-**What if instead, you could just say "fix it"?**
-
-That's Aegis. It's an AI-powered platform that automates the entire incident response lifecycle — from detection to remediation to validation. Think of it as your tireless SRE sidekick who never sleeps, never gets tired, and knows every runbook by heart.
-
-### Who is this for?
-
-| Role | What Aegis does for you |
-|------|------------------------|
-| 🧑‍💻 **SRE / DevOps Engineer** | Automates runbook execution, reduces MTTR, eliminates toil |
-| 👨‍💼 **Engineering Manager** | Tracks incident trends, measures team response effectiveness |
-| 🏢 **Platform Team** | Embeddable API, extensible agent framework, custom actions |
-| 🎓 **Cloud Enthusiast** | Learn multi-agent AI architectures, LangGraph, vector search in practice |
-
-### The Problem
-
-- **Incident response is reactive.** You find out about issues when users complain, not when they start.
-- **Runbooks are manual.** Even with documentation, every incident requires humans to read, interpret, and execute steps.
-- **Knowledge is siloed.** Only senior engineers know how to fix certain issues — and they're the ones getting paged at 3 AM.
-- **Post-mortems are late.** By the time you analyze what happened, the context is cold.
-
-### The Aegis Solution
-
-1. **🤖 Autonomous agents** that understand incidents, plan fixes, execute actions, monitor results, and validate success
-2. **🧠 LLM-powered reasoning** using LangGraph for structured, auditable decision-making
-3. **📚 Vector search** across past incidents to find similar issues and solutions instantly
-4. **🔌 API-first design** — integrate with PagerDuty, Slack, Jira, or your own tools
-5. **✅ Built-in validation** — synthetic tests, compliance checks, baseline comparisons
+During production incidents, engineers bounce between alerts, runbooks, logs, approval chats, and ticket updates. **Aegis** brings those steps into one auditable API and dashboard with **safe defaults** — dry-run execution enabled by default, human approval gates (`PENDING` by default), strict input validation, and full append-only audit trails.
 
 ---
 
 ## 🏗️ Architecture
 
 ```mermaid
-flowchart TB
+flowchart LR
     classDef trigger fill:#334155,stroke:#94a3b8,color:#ffffff,stroke-width:1.5px
-    classDef brain fill:#6d28d9,stroke:#c4b5fd,color:#ffffff,stroke-width:2px
-    classDef agent fill:#1d4ed8,stroke:#93c5fd,color:#ffffff,stroke-width:1.5px
+    classDef api fill:#1d4ed8,stroke:#93c5fd,color:#ffffff,stroke-width:1.8px
+    classDef brain fill:#6d28d9,stroke:#c4b5fd,color:#ffffff,stroke-width:1.8px
+    classDef safe fill:#b45309,stroke:#fcd34d,color:#ffffff,stroke-width:1.8px
     classDef store fill:#0f766e,stroke:#5eead4,color:#ffffff,stroke-width:1.5px
-    classDef verify fill:#047857,stroke:#6ee7b7,color:#ffffff,stroke-width:2px
 
-    Inc["Incoming Incident<br/>REST API / Dashboard"]:::trigger
-    Orch["Orchestrator Agent<br/>LLM Routing + Fallback"]:::brain
-    Plan["Planner Agent<br/>RCA & Hybrid KB Search"]:::agent
-    Exec["Executor Agent<br/>Approval-Gated Actions"]:::agent
-    Obs["Observer Agent<br/>Health, Metrics & Alerts"]:::agent
-    Val["Validator Agent<br/>Synthetic Tests & Compliance"]:::verify
-    Store[("Postgres / Redis /<br/>ChromaDB or pgvector")]:::store
+    PD["PagerDuty Webhook<br/>(HMAC verified)"]:::trigger
+    SL["Slack Slash Cmds<br/>(HMAC + 5m replay)"]:::trigger
+    UI["Streamlit Dashboard<br/>(REST API Client)"]:::trigger
 
-    Inc --> Orch
-    Orch --> Plan
-    Orch --> Exec
-    Orch --> Obs
-    Plan <--> Store
-    Obs <--> Store
-    Plan --> Val
-    Exec --> Val
-    Obs --> Val
+    API["FastAPI Backend<br/>Auth + /metrics + /health + /ready"]:::api
+    WF["Workflow Runner<br/>Orch → Plan → Policy →<br/>Approval → Exec → Obs → Val"]:::brain
+    DISP["Safe Action Dispatcher<br/>dry_run=True default<br/>allowlist validation"]:::safe
+    DB[("SQLAlchemy DB<br/>SQLite default<br/>PostgreSQL ready")]:::store
+    KB["KB & Similarity<br/>Chroma / pgvector<br/>or blake2b fallback"]:::store
+    PROM["Prometheus<br/>scrapes /metrics"]:::trigger
+
+    PD --> API
+    SL --> API
+    UI --> API
+    API --> WF
+    WF --> DISP
+    WF <--> KB
+    API <--> DB
+    WF <--> DB
+    PROM -->|GET /metrics| API
 ```
-
-### The 5 Agents
-
-| Agent | 🎯 Role | What it does |
-|-------|---------|--------------|
-| **🔄 Orchestrator** | The Brain | Receives incidents, uses LLM to understand severity & type, decides which agents to activate, coordinates the full response |
-| **📋 Planner** | The Strategist | Breaks down incidents into actionable tasks, searches vector DB for similar past incidents, creates a remediation plan |
-| **⚡ Executor** | The Doer | Runs approved actions — restart services, scale deployments, rollback versions, failover regions, clear caches |
-| **👁️ Observer** | The Watcher | Monitors recovery via health checks, Prometheus metrics, log analysis, alert correlation |
-| **✅ Validator** | The Inspector | Verifies fixes with synthetic tests, compliance checks, baseline comparisons — ensures the problem is really gone |
-
-### Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| 🐍 **Language** | Python 3.12+ |
-| 🧠 **AI Framework** | LangGraph, LangChain, OpenAI-compatible APIs |
-| 🌐 **Backend** | FastAPI + uvicorn |
-| 🔍 **Vector DB** | ChromaDB / pgvector |
-| 💾 **Cache** | Redis |
-| 🗄️ **Database** | PostgreSQL (asyncpg) |
-| 📊 **Monitoring** | Prometheus, Grafana |
-| 📈 **Dashboard** | Streamlit |
-| 🐳 **Infrastructure** | Docker, Docker Compose |
-| ✅ **Testing** | pytest (**93 tests** verified, + 3 subtests) |
 
 ---
 
-## 🚀 Quick Start
+## ✅ What Works Out-of-the-Box vs. External Setup
 
-### Prerequisites
+| Capability | Status | Details |
+|------------|--------|---------|
+| **Persistent Incidents, Approvals, Workflows & Audit Trail** | ✅ Implemented & tested | SQLAlchemy 2.0 ORM defaulting to local SQLite (`data/aegis.db`); zero external DB needed. |
+| **Safe Dry-Run Default & Input Validation** | ✅ Implemented & tested | `SELF_HEALING_DRY_RUN=true` default; strict IP/hostname/K8s/log-path validation; `CUSTOM_SCRIPT` disabled unless opted in. |
+| **Human Approval Gates** | ✅ Implemented & tested | Defaults to `PENDING` (never silently auto-approved unless explicitly overridden in dev). |
+| **End-to-End Multi-Agent Workflow Runner** | ✅ Implemented & tested | `POST /api/v1/incidents/{id}/run-workflow` executes Orchestrator → Planner (real policy check) → Approval Gate → Executor → Observer (real log regex scan) → Validator (real SLA/doc compliance). |
+| **Prometheus Metrics & Health Probes** | ✅ Implemented & tested | `GET /metrics` (`prometheus_client`), `/health`, and `/ready` (real DB `SELECT 1` check returning `503` if down). |
+| **API-Key Auth Middleware** | ✅ Implemented & tested | Constant-time `X-API-Key` / `Bearer` verification; enforced when `SECURITY_API_KEY` is set or fail-closed outside `development`. |
+| **Streamlit Dashboard ↔ REST API** | ✅ Implemented & tested | Uses `AegisAPIClient` (`httpx`) when `API_URL` is configured (Compose-ready), or shared local SQLAlchemy DB standalone. |
+| **PagerDuty Webhook (`#1`)** | ✅ Implemented & tested | `POST /api/v1/integrations/pagerduty/webhook` with HMAC-SHA256 verification and lifecycle mapping (`triggered`/`acknowledged`/`resolved`). |
+| **Slack Slash Commands (`#3`)** | ✅ Handler implemented | `POST /api/v1/integrations/slack/commands` (`/aegis status|summarize|approve`) with `X-Slack-Signature` & 5-min replay check. Live Slack app install/outbound bot requires user tokens. |
+| **Non-Root Hardened Docker + CI Smoke** | ✅ Verified in CI | `python:3.12-slim`, pinned `requirements-docker.txt`, `USER appuser`, stdlib `urllib` healthcheck; GitHub Actions builds image and probes `/health`, `/ready`, `/metrics`. |
+| **External Infra (Optional)** | ⚙️ Bring your own | Live LLM key (`LLM_API_KEY`), PostgreSQL (`DB_DRIVER=postgresql+asyncpg`), Redis, ChromaDB, live `kubectl`/cloud SDK/ServiceNow actions (some tool wrappers remain stubs). |
 
-- **Python 3.12+** — [Download](https://www.python.org/downloads/)
-- **Docker & Docker Compose** — for full stack (optional)
+---
 
-### 🪟 Local Development (Windows / Mac / Linux)
+## ⚡ Quick Start
 
 ```bash
-# 1. Clone the repo
 git clone https://github.com/jadhav-prathamesh/aegis-incident-response.git
 cd aegis-incident-response
 
-# 2. Create and activate virtual environment
 python -m venv .venv
-source .venv/bin/activate     # Linux/Mac
-# .venv\Scripts\activate       # Windows
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
 
-# 3. Install all dependencies
 pip install -e ".[dev]"
-
-# 4. Run all 93 tests
-python -m pytest tests/ -v
-
-# 5. Start the API server
-python -m src.main
-```
-
-> 🎉 **Your API is now running at** [http://localhost:8000](http://localhost:8000)
-
-### 🐳 Docker Compose (Full Stack)
-
-```bash
-# Copy the example config
 cp .env.example .env
 
-# Start everything — API, Dashboard, DB, Redis, Prometheus, Grafana
-docker-compose up -d
+# 1. Start the API server (creates data/aegis.db automatically)
+python -m src.main
+# API docs:    http://127.0.0.1:8000/docs
+# Readiness:   http://127.0.0.1:8000/ready
+# Prometheus:  http://127.0.0.1:8000/metrics
+
+# 2. In a second terminal, start the Streamlit dashboard connected to the API
+API_URL=http://127.0.0.1:8000 streamlit run src/dashboard/app.py
 ```
 
-| Service | Address | What it is |
-|---------|---------|------------|
-| 🚪 **API** | http://localhost:8000 | FastAPI REST backend |
-| 📊 **Dashboard** | http://localhost:8501 | Streamlit UI |
-| 🗄️ **PostgreSQL** | localhost:5432 | Primary database |
-| ⚡ **Redis** | localhost:6379 | Cache & queue |
-| 🔍 **ChromaDB** | localhost:8100 | Vector embeddings |
-| 📈 **Prometheus** | localhost:9090 | Metrics collection |
-| 📉 **Grafana** | localhost:3000 | Metrics visualization |
-
-### 🔥 Quick API Test
+### Run with Docker Compose
 
 ```bash
-# Check if the API is alive
-curl http://localhost:8000/health
-
-# Response:
-# {"status":"healthy","version":"1.0.0"}
+cp .env.example .env
+docker compose up --build
 ```
 
 ---
 
-## 📡 API Overview
+## 🔌 API Overview
 
-### Health & Readiness
+| Method & Path | Auth | Description |
+|---------------|------|-------------|
+| `GET /health` | Open | Liveness probe |
+| `GET /ready` | Open | Readiness probe (pings DB; `503` if unreachable) |
+| `GET /metrics` | Open | Prometheus exposition metrics (`aegis_*`) |
+| `GET /info` | Open | Version, environment, and `dry_run_default` |
+| `GET/POST /api/v1/incidents` | API Key* | List or create persistent incidents |
+| `GET/PATCH /api/v1/incidents/{id}` | API Key* | Fetch or update an incident |
+| `POST /api/v1/incidents/{id}/run-workflow` | API Key* | Run full multi-agent workflow (dry-run safe) |
+| `GET /api/v1/incidents/{id}/workflows` | API Key* | List persisted workflow runs |
+| `GET /api/v1/incidents/{id}/audit` | API Key* | Read append-only audit trail |
+| `GET /api/v1/approvals/pending` | API Key* | List pending approvals |
+| `POST /api/v1/approvals/{id}/approve|reject` | API Key* | Approve or reject a pending action |
+| `POST /api/v1/monitoring/logs` | API Key* | Scan supplied `log_lines` for error/OOM/timeout patterns |
+| `POST /api/v1/validation/compliance` | API Key* | Real doc, execution-ID, and severity SLA check |
+| `POST /api/v1/integrations/pagerduty/webhook` | HMAC | PagerDuty v3 webhook ingestion (`#1`) |
+| `POST /api/v1/integrations/slack/commands` | HMAC | Slack `/aegis` slash command handler (`#3`) |
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/health` | Liveness probe — is the server alive? |
-| `GET` | `/ready` | Readiness probe — is the server ready to accept traffic? |
-| `GET` | `/info` | Platform info (version, config status) |
-
-### Incidents 🚨
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/v1/incidents` | List all incidents |
-| `GET` | `/api/v1/incidents/{id}` | Get incident details |
-| `POST` | `/api/v1/incidents` | Create a new incident |
-| `PATCH` | `/api/v1/incidents/{id}` | Update incident status |
-| `GET` | `/api/v1/incidents/{id}/similar` | Find similar past incidents |
-
-### Approvals ✅
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/v1/approvals/pending` | List pending approval requests |
-| `POST` | `/api/v1/approvals` | Create an approval request |
-| `POST` | `/api/v1/approvals/{id}/approve` | Approve an action |
-| `POST` | `/api/v1/approvals/{id}/reject` | Reject an action |
-
-### Agents 🤖
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/v1/agents/execute` | Execute an agent task |
-| `GET` | `/api/v1/agents/types` | List available agent types |
-| `GET` | `/api/v1/agents/{type}/health` | Check an agent's health |
-
-### Monitoring 🔍
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/v1/monitoring/health/{service}` | HTTP health check for a service |
-| `GET` | `/api/v1/monitoring/metrics/{resource}` | Resource metrics (CPU, mem, etc.) |
-| `GET` | `/api/v1/monitoring/alerts` | Active alerts |
-| `GET` | `/api/v1/monitoring/deployments/{service}` | Deployment status |
-
-### Validation ✅
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/v1/validation/synthetic` | Run a synthetic test |
-| `POST` | `/api/v1/validation/alerts` | Verify alert resolution |
-| `POST` | `/api/v1/validation/compliance` | Check compliance against policies |
-| `POST` | `/api/v1/validation/baselines` | Compare against performance baselines |
-| `POST` | `/api/v1/validation/rollback` | Validate a rollback is safe |
-
----
-
-## 📁 Project Structure
-
-```
-aegis-incident-response/
-│
-├── src/
-│   ├── core/               # Core domain logic, models, services
-│   │   ├── models.py       # 30+ Pydantic domain models & enums
-│   │   ├── config.py       # 11 nested config groups (pydantic-settings)
-│   │   ├── exceptions.py   # 30+ typed exceptions with HTTP mapping
-│   │   ├── vector_db.py    # ChromaDB & pgvector backends
-│   │   ├── embeddings.py   # OpenAI embeddings with local fallback
-│   │   ├── knowledge_base.py  # Semantic + lexical hybrid search
-│   │   ├── action_dispatcher.py # 15 action handlers
-│   │   ├── approval.py     # Full approval workflow
-│   │   ├── monitoring.py   # Health, Prometheus, Alertmanager
-│   │   ├── validation.py   # Synthetic tests, compliance, baselines
-│   │   ├── incident_store.py  # In-memory incident repo
-│   │   ├── similar_incidents.py # Vector + brute-force similarity
-│   │   ├── utils.py        # Shared utilities
-│   │   ├── logging.py      # Structlog with stdlib fallback
-│   │   └── database.py     # Async PostgreSQL (asyncpg)
-│   │
-│   ├── agents/             # LangGraph agent implementations
-│   │   ├── base.py         # Abstract base agent
-│   │   ├── orchestrator.py # Decision engine
-│   │   ├── planner.py      # RCA & remediation planning
-│   │   ├── executor.py     # Action execution
-│   │   ├── observer.py     # Monitoring & health checks
-│   │   └── validator.py    # Fix verification
-│   │
-│   ├── api/                # FastAPI REST endpoints
-│   │   ├── app.py          # FastAPI app setup
-│   │   └── routes/
-│   │       ├── health.py
-│   │       ├── incidents.py
-│   │       ├── approvals.py
-│   │       ├── agents.py
-│   │       ├── monitoring.py
-│   │       └── validation.py
-│   │
-│   ├── dashboard/          # Streamlit UI
-│   │   └── app.py
-│   │
-│   └── main.py             # Application entry point
-│
-├── tests/                  # 93 pytest tests across 8 test modules
-├── docs/                   # 20 comprehensive documentation files
-├── config/                 # Prometheus configuration
-├── contest/                # AI Innovation Challenge submission materials
-│
-├── Dockerfile
-├── docker-compose.yml
-├── pyproject.toml
-├── LICENSE                 # Apache 2.0
-├── CONTRIBUTING.md
-├── CODE_OF_CONDUCT.md
-└── SECURITY.md
-```
-
----
-
-## 🧪 Testing
-
-```bash
-# Run everything
-python -m pytest tests/ -v
-
-# Run a specific test file
-python -m pytest tests/test_api.py -v
-
-# Run with coverage report
-python -m pytest tests/ --cov=src
-```
-
-### Test Files (93 passing tests verified)
-
-| File | Focus |
-|------|-------|
-| `test_agent_orchestrator.py` | Routing decisions, fallbacks, status transitions, LLM errors |
-| `test_agent_pipeline.py` | Observer, Planner, Executor & Validator agent logic |
-| `test_action_dispatcher.py` | Action handlers, dry-run mode, unknown actions |
-| `test_api.py` | Health, Incidents, Approvals, Agents & error chaining |
-| `test_approval.py` | Approval request lifecycle & auto-approval rules |
-| `test_dashboard.py` | Dashboard helpers & incident indexing |
-| `test_planner_search.py` | Seed-corpus fallback, vector DB & PromQL query checks |
-| `test_similar_incidents.py` | Similarity ranking & edge cases |
+<sub>*API key (`X-API-Key` or `Authorization: Bearer <key>`) is required whenever `SECURITY_API_KEY` is set, and fails closed (`503`) in non-`development` environments if unset.</sub>
 
 ---
 
 ## ⚙️ Configuration
 
-Copy `.env.example` to `.env` and customize values (see [`.env.example`](.env.example) for the complete list):
+All settings match `src/core/config.py` and `.env.example`:
 
-| Variable | Default (`.env.example`) | Purpose |
-|----------|--------------------------|---------|
-| `APP_ENV` / `DEBUG` | `development` / `true` | Runtime environment & debug mode |
-| `API_HOST` / `API_PORT` | `0.0.0.0` / `8000` | FastAPI bind address and port |
-| `DATABASE_URL` | `postgresql+asyncpg://...` | Async PostgreSQL connection URI |
-| `REDIS_URL` | `redis://localhost:6379/0` | Redis cache / queue URL |
-| `VECTOR_DB_PROVIDER` | `pgvector` | Vector backend (`pgvector` or ChromaDB) |
-| `LLM_PROVIDER` / `OPENROUTER_MODEL` | `openrouter` / `...nemotron...:free` | LLM provider & model ID |
-| `OPENROUTER_API_KEY` | *(required for live LLM)* | API key (fallback heuristics used when unset) |
-| `SELF_HEALING_APPROVAL_REQUIRED` | `true` | Gate remediation behind human approval |
-| `SELF_HEALING_DRY_RUN` | `true` | Execute actions in dry-run mode by default |
-| `PROMETHEUS_URL` / `SLACK_WEBHOOK_URL` | `http://localhost:9090` / *(unset)* | Observability & alerting endpoints |
-
----
-
-## ⚠️ Limitations
-
-- **Default in-memory / fallback modes:** Without live Postgres, Redis, ChromaDB, or an LLM API key configured, incident storage and agent routing fall back to local/heuristic modes rather than persistent production backends.
-- **Container stack not verified on authoring host:** Docker is not installed locally, so `docker-compose up` and `Dockerfile` builds should be verified in a Docker environment.
-- **Pydantic v2 deprecation warnings:** 24 `json_encoders` deprecation warnings appear during pytest runs (non-breaking today; flagged for future Pydantic v3 cleanup).
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `ENVIRONMENT` | `development` | `development`, `staging`, or `production` |
+| `API_URL` | `""` | Dashboard backend URL (e.g. `http://api:8000`) |
+| `DB_DRIVER` | `sqlite+aiosqlite` | Switch to `postgresql+asyncpg` for Postgres |
+| `DB_URL` | `None` | Full SQLAlchemy async URL override |
+| `DB_SQLITE_PATH` | `data/aegis.db` | Local SQLite database path |
+| `SECURITY_API_KEY` | `""` | Shared key enabling auth on `/api/v1/*` |
+| `SELF_HEALING_DRY_RUN` | `true` | Simulate remediation actions by default |
+| `SELF_HEALING_APPROVAL_REQUIRED` | `true` | Keep risky actions in `PENDING` until approved |
+| `SELF_HEALING_ALLOW_CUSTOM_SCRIPTS` | `false` | Block arbitrary shell scripts by default |
+| `VECTOR_DB_EMBEDDING_DIMENSION` | `1536` | Matches `text-embedding-3-small` |
+| `LLM_API_KEY` | `""` | Optional; blank uses deterministic offline fallbacks |
+| `INTEGRATION_PAGERDUTY_SECRET` | `""` | Optional HMAC-SHA256 webhook verification secret |
+| `INTEGRATION_SLACK_SIGNING_SECRET` | `""` | Optional Slack signing secret (5-min replay window) |
 
 ---
 
-## 🗺️ Roadmap
+## 🧪 Running Tests
 
-- [ ] **PagerDuty integration** — auto-ingest incidents from PagerDuty webhooks
-- [ ] **Slack bot** — respond to incidents right from Slack
-- [ ] **Jira ticket creation** — auto-create post-mortem tickets
-- [ ] **More agent actions** — k8s rollback, database failover, DNS changes
-- [ ] **Multi-LLM support** — Anthropic Claude, Google Gemini, local Ollama
-- [ ] **Webhook actions** — trigger external automation workflows
-- [ ] **Incident timeline UI** — visual incident timeline in the dashboard
-- [ ] **RBAC** — role-based access control for the dashboard & API
+```bash
+pip install -e ".[dev]"
+python -m pytest tests/ -v
+```
+
+CI runs `ruff check`, the full **117-test** pytest suite (`tests/conftest.py` isolates all DB tests onto a temp SQLite file), **and** a real `docker-smoke` job that builds `Dockerfile`, verifies non-root UID, and probes `/health`, `/ready`, and `/metrics`.
 
 ---
 
-## 🤝 Contributing
+## 📁 Project Structure
 
-We ❤️ contributions! Whether you're fixing a typo, adding a feature, or improving docs — you're welcome here.
-
-👉 See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
-
-**Quick steps:**
-
-1. Fork the repo
-2. Create a feature branch (`git checkout -b feature/awesome-stuff`)
-3. Commit your changes (`git commit -m 'feat: add awesome stuff'`)
-4. Push (`git push origin feature/awesome-stuff`)
-5. Open a Pull Request
-
----
-
-## 📜 License
-
-This project is licensed under the **Apache License 2.0** — see [LICENSE](LICENSE) for details.
-
-This means you can freely use, modify, and distribute this software, even for commercial purposes. We chose Apache 2.0 because it's a permissive license that also provides patent protection — perfect for welcoming contributions from the community.
+```text
+aegis-incident-response/
+├── config/prometheus.yml          # Scrapes api:8000/metrics
+├── src/
+│   ├── agents/                    # Orchestrator, Planner (policy), Executor, Observer, Validator
+│   ├── api/
+│   │   ├── app.py                 # FastAPI app, lifespan init_db, auth, /metrics
+│   │   └── routes/                # health, incidents, agents, approvals, monitoring, validation, integrations
+│   ├── core/                      # config, database, db_models, auth, audit, metrics, workflow, action_dispatcher
+│   ├── dashboard/                 # Streamlit UI + AegisAPIClient (httpx)
+│   └── main.py                    # Server entry point (+ Windows uuid_utils info log)
+├── tests/                         # 117 offline pytest tests (+3 subtests)
+├── Dockerfile                     # Non-root python:3.12-slim + pinned deps + urllib healthcheck
+├── docker-compose.yml             # Full local stack (api, dashboard, postgres, redis, chroma, prometheus, grafana)
+└── requirements-docker.txt        # Pinned container dependencies
+```
 
 ---
 
-## 💬 Questions? Ideas? Issues?
+## ⚠️ Known Limitations
 
-| Channel | Purpose |
-|---------|---------|
-| [🐛 GitHub Issues](https://github.com/jadhav-prathamesh/aegis-incident-response/issues) | Bug reports, feature requests |
-| [💬 GitHub Discussions](https://github.com/jadhav-prathamesh/aegis-incident-response/discussions) | Questions, ideas, community support |
-| [📖 Documentation](https://github.com/jadhav-prathamesh/aegis-incident-response/tree/master/docs) | In-depth guides, API reference, deployment |
+- Cloud provider (`cloud_action`), Kubernetes (`kubernetes_action`), and ServiceNow (`servicenow_action`) tool wrappers inside `ExecutorAgent` are still placeholders; `action_dispatcher.py` validates inputs strictly and runs in `dry_run=True` by default.
+- Outbound Slack bot messaging (Issue `#3`) requires user-provided Slack workspace tokens and hosting.
+- `LLM_API_KEY` defaults to empty, so the workflow runner uses deterministic offline routing, runbook search, and hashed `blake2b` embeddings until a live provider key is configured.
 
 ---
 
-<div align="center">
-  <p>Built by <a href="https://github.com/jadhav-prathamesh">Prathamesh Jadhav</a> · <a href="https://www.linkedin.com/in/prathmesh--jadhav">LinkedIn</a> · <a href="LICENSE">Apache 2.0 License</a></p>
+## 👤 Author
 
-<sub><em>Automated triage with human-in-the-loop safety gates.</em></sub>
-</div>
-
+**Prathamesh Jadhav** — Systems Engineer & ML/DevOps Builder  
+[GitHub](https://github.com/jadhav-prathamesh) · [LinkedIn](https://www.linkedin.com/in/prathmesh--jadhav) · Apache-2.0 License
