@@ -1,5 +1,9 @@
 <div align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,50:4c1d95,100:2563eb&height=175&section=header&text=Aegis%20%E2%80%94%20Multi-Agent%20Incident%20Response&fontSize=30&fontColor=ffffff&fontAlignY=38&desc=5-Agent%20LangGraph%20Orchestration%20%C2%B7%20FastAPI%20%C2%B7%20Hybrid%20Vector%20Search%20%C2%B7%20Streamlit&descSize=14&descColor=e0e7ff&descAlignY=63" width="100%" alt="Aegis Banner"/>
+  <img src="assets/banner.svg" width="100%" alt="Aegis Incident Response Banner"/>
+
+<br/>
+
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=8B5CF6&center=true&vCenter=true&width=680&height=44&lines=5%20Specialized%20Agents%3A%20Detect%20-%3E%20Plan%20-%3E%20Act%20-%3E%20Validate;Approval-Gated%20Remediation%20%C2%B7%20Dry-Run%20by%20Default;FastAPI%20%2B%20LangGraph%20%2B%20ChromaDB%20%C2%B7%2093%20Tests%20Passing" alt="Aegis Incident Response Typing Animation"/>
 
   <br/>
 
@@ -400,6 +404,7 @@ This means you can freely use, modify, and distribute this software, even for co
 
 <div align="center">
   <p>Built by <a href="https://github.com/jadhav-prathamesh">Prathamesh Jadhav</a> · <a href="https://www.linkedin.com/in/prathmesh--jadhav">LinkedIn</a> · <a href="LICENSE">Apache 2.0 License</a></p>
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:2563eb,50:4c1d95,100:0f172a&height=85&section=footer" width="100%" alt="Footer Wave"/>
+
+<sub><em>Automated triage with human-in-the-loop safety gates.</em></sub>
 </div>
 
