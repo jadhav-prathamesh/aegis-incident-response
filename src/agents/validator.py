@@ -299,8 +299,9 @@ Output: Structured ValidationReport with pass/fail status and recommendations.""
 async def check_service_health(service_name: str) -> dict[str, Any]:
     """Check service health endpoint."""
     logger.info("Checking service health", service=service_name)
-    result = await check_http_health(f"http://{service_name}/health")
-    return {"healthy": result["healthy"], "message": result["message"], "endpoint": f"https://{service_name}/health"}
+    url = service_name if service_name.startswith(("http://", "https://")) else f"http://{service_name}/health"
+    result = await check_http_health(url)
+    return {"healthy": result["healthy"], "message": result["message"], "endpoint": url}
 
 
 @tool

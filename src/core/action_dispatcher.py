@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
+import re
 from datetime import UTC, datetime
+from pathlib import PurePosixPath
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -12,6 +15,46 @@ from src.core.logging import get_logger
 
 logger = get_logger(__name__)
 settings = get_settings()
+
+_HOSTNAME_RE = re.compile(r"^[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$")
+_K8S_NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def _validate_ip(value: str) -> str:
+    """Validate an IPv4 or IPv6 address strictly."""
+    return str(ipaddress.ip_address(value.strip()))
+
+
+def _validate_hostname(value: str) -> str:
+    """Validate a hostname or IP address without shell metacharacters."""
+    candidate = value.strip()
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        pass
+    if not _HOSTNAME_RE.match(candidate):
+        raise ValueError(f"Invalid hostname: {value!r}")
+    return candidate
+
+
+def _validate_k8s_name(value: str, label: str = "resource") -> str:
+    """Validate a Kubernetes RFC-1123 resource or namespace name."""
+    candidate = value.strip()
+    if not _K8S_NAME_RE.match(candidate):
+        raise ValueError(f"Invalid Kubernetes {label} name: {value!r}")
+    return candidate
+
+
+def _validate_log_path(value: str) -> str:
+    """Reject directory traversal and shell characters in log paths."""
+    candidate = value.strip()
+    if not candidate.startswith("/var/log"):
+        raise ValueError(f"Log path must reside under /var/log: {value!r}")
+    if ".." in PurePosixPath(candidate).parts:
+        raise ValueError(f"Path traversal is not allowed in log path: {value!r}")
+    if not re.match(r"^/var/log[a-zA-Z0-9/_.-]*$", candidate):
+        raise ValueError(f"Invalid characters in log path: {value!r}")
+    return candidate
 
 
 class ActionResult:
@@ -61,8 +104,9 @@ async def dispatch_action(
     Returns a dictionary suitable for returning from an executor tool.
     """
     if dry_run is None:
-        features = getattr(settings, "features", None)
-        dry_run = features and getattr(features, "enable_chaos_engineering", False)
+        current_settings = get_settings()
+        self_healing = getattr(current_settings, "self_healing", None)
+        dry_run = bool(getattr(self_healing, "dry_run", True))
 
     dispatch_map: dict[str, Any] = {
         "RESTART_SERVICE": _handle_restart_service,
@@ -128,8 +172,12 @@ async def _handle_restart_service(
     logs: list[str] = []
     try:
         if resource_type in ("CONTAINER", "KUBERNETES_POD"):
-            namespace = params.get("namespace", "default")
-            cmd = ["kubectl", "rollout", "restart", f"deployment/{target}", "-n", namespace]
+            try:
+                safe_target = _validate_k8s_name(target, "deployment")
+                namespace = _validate_k8s_name(str(params.get("namespace", "default")), "namespace")
+            except ValueError as exc:
+                return ActionResult(action_id=uuid4(), success=False, error=str(exc)).to_dict()
+            cmd = ["kubectl", "rollout", "restart", f"deployment/{safe_target}", "-n", namespace]
             result = await _run_command(cmd)
             logs.extend(result["logs"])
             return ActionResult(
@@ -140,8 +188,12 @@ async def _handle_restart_service(
                 logs=logs,
             ).to_dict()
         if resource_type in ("VM",):
-            host = params.get("host", target)
-            cmd = ["ssh", host, "sudo", "systemctl", "restart", target]
+            try:
+                host = _validate_hostname(str(params.get("host", target)))
+                service_name = _validate_hostname(target)
+            except ValueError as exc:
+                return ActionResult(action_id=uuid4(), success=False, error=str(exc)).to_dict()
+            cmd = ["ssh", host, "sudo", "systemctl", "restart", service_name]
             result = await _run_command(cmd)
             logs.extend(result["logs"])
             return ActionResult(
@@ -314,13 +366,22 @@ async def _handle_block_ip(
     params: dict[str, Any],
 ) -> dict[str, Any]:
     """Block an IP address via iptables or firewall."""
-    ip = params.get("ip", target)
-    host = params.get("host")
+    try:
+        ip = _validate_ip(str(params.get("ip", target)))
+        raw_host = params.get("host")
+        host = _validate_hostname(str(raw_host)) if raw_host else None
+    except ValueError as exc:
+        return ActionResult(
+            action_id=uuid4(),
+            success=False,
+            error=str(exc),
+            logs=[f"Rejected unsafe BLOCK_IP input: {exc}"],
+        ).to_dict()
     logs: list[str] = []
 
     cmd = ["sudo", "iptables", "-A", "INPUT", "-s", ip, "-j", "DROP"]
     if host:
-        cmd = ["ssh", host] + cmd
+        cmd = ["ssh", host, *cmd]
 
     result = await _run_command(cmd)
     logs.extend(result["logs"])
@@ -338,21 +399,39 @@ async def _handle_isolate_host(
     resource_type: str,
     params: dict[str, Any],
 ) -> dict[str, Any]:
-    """Isolate a host from the network."""
-    host = params.get("host", target)
-    cmd = [
-        "ssh", host, "sudo", "iptables", "-P", "INPUT", "DROP",
-        "&&", "sudo", "iptables", "-P", "OUTPUT", "DROP",
-    ]
-    result = await _run_command(cmd)
+    """Isolate a host from the network via separate validated iptables calls."""
+    try:
+        host = _validate_hostname(str(params.get("host", target)))
+    except ValueError as exc:
+        return ActionResult(
+            action_id=uuid4(),
+            success=False,
+            error=str(exc),
+            logs=[f"Rejected unsafe ISOLATE_HOST input: {exc}"],
+        ).to_dict()
+
+    all_logs: list[str] = []
+    for chain in ("INPUT", "OUTPUT"):
+        cmd = ["ssh", host, "sudo", "iptables", "-P", chain, "DROP"]
+        result = await _run_command(cmd)
+        all_logs.extend(result["logs"])
+        if result["exit_code"] != 0:
+            return ActionResult(
+                action_id=uuid4(),
+                success=False,
+                error=result["stderr"] or f"Failed to isolate {chain} chain",
+                output={"isolated_host": host, "failed_chain": chain},
+                logs=all_logs,
+            ).to_dict()
+
     return ActionResult(
         action_id=uuid4(),
-        success=result["exit_code"] == 0,
+        success=True,
         output={
             "isolated_host": host,
             "warning": "Host network isolated - manual reconnection required",
         },
-        logs=result["logs"],
+        logs=all_logs,
     ).to_dict()
 
 
@@ -388,17 +467,27 @@ async def _handle_collect_logs(
     resource_type: str,
     params: dict[str, Any],
 ) -> dict[str, Any]:
-    """Collect logs from a resource."""
-    since = params.get("since_minutes", 30)
-    host = params.get("host")
-    log_path = params.get("log_path", f"/var/log/{target}")
+    """Collect logs from a validated path under /var/log."""
+    since = max(1, min(int(params.get("since_minutes", 30)), 10080))
+    raw_host = params.get("host")
+    raw_path = str(params.get("log_path", f"/var/log/{target}"))
+    try:
+        log_path = _validate_log_path(raw_path)
+        host = _validate_hostname(str(raw_host)) if raw_host else None
+    except ValueError as exc:
+        return ActionResult(
+            action_id=uuid4(),
+            success=False,
+            error=str(exc),
+            logs=[f"Rejected unsafe COLLECT_LOGS input: {exc}"],
+        ).to_dict()
 
     cmd_parts = [
         "sudo", "find", log_path, "-name", "*.log",
         "-mmin", f"-{since}", "-exec", "tail", "-n", "100", "{}", "+",
     ]
     if host:
-        cmd_parts = ["ssh", host] + cmd_parts
+        cmd_parts = ["ssh", host, *cmd_parts]
 
     result = await _run_command(cmd_parts)
     return ActionResult(
@@ -464,10 +553,22 @@ async def _handle_custom_script(
     resource_type: str,
     params: dict[str, Any],
 ) -> dict[str, Any]:
-    """Execute a custom script on a target."""
-    script = params.get("script", "")
-    host = params.get("host")
-    timeout = params.get("timeout", 300)
+    """Execute a custom script only when explicitly allowed by configuration."""
+    current_settings = get_settings()
+    if not current_settings.self_healing.allow_custom_scripts:
+        return ActionResult(
+            action_id=uuid4(),
+            success=False,
+            error=(
+                "CUSTOM_SCRIPT is disabled by policy. "
+                "Set SELF_HEALING_ALLOW_CUSTOM_SCRIPTS=true to enable explicitly."
+            ),
+            logs=["Blocked CUSTOM_SCRIPT by default safety policy"],
+        ).to_dict()
+
+    script = str(params.get("script", ""))
+    raw_host = params.get("host")
+    timeout = max(1, min(int(params.get("timeout", 300)), 600))
 
     if not script:
         return ActionResult(
@@ -478,8 +579,12 @@ async def _handle_custom_script(
         ).to_dict()
 
     cmd_parts = ["bash", "-c", script]
-    if host:
-        cmd_parts = ["ssh", host] + cmd_parts
+    if raw_host:
+        try:
+            host = _validate_hostname(str(raw_host))
+        except ValueError as exc:
+            return ActionResult(action_id=uuid4(), success=False, error=str(exc)).to_dict()
+        cmd_parts = ["ssh", host, *cmd_parts]
 
     result = await _run_command(cmd_parts, timeout=timeout)
     return ActionResult(

@@ -16,11 +16,21 @@ from src.core.approval import (
 class ApprovalWorkflowTests(unittest.TestCase):
     """Unit tests for approval workflow."""
 
-    def test_create_auto_approved_in_dev(self) -> None:
+    def test_create_defaults_to_pending(self) -> None:
         req = create_approval_request(
             action_type="RESTART_SERVICE",
             target_resource="api-server",
             parameters={"namespace": "default"},
+        )
+        self.assertEqual(req.status, ApprovalStatus.PENDING)
+        self.assertIsNone(req.resolved_at)
+
+    def test_create_auto_approved_in_dev_when_explicit(self) -> None:
+        req = create_approval_request(
+            action_type="RESTART_SERVICE",
+            target_resource="api-server",
+            parameters={"namespace": "default"},
+            auto_approve_in_dev=True,
         )
         self.assertEqual(req.status, ApprovalStatus.APPROVED)
         self.assertIsNotNone(req.resolved_at)

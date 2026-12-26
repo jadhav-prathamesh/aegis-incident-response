@@ -119,12 +119,13 @@ def create_approval_request(
     parameters: dict[str, Any],
     incident_id: str | None = None,
     execution_id: str | None = None,
-    auto_approve_in_dev: bool = True,
+    auto_approve_in_dev: bool | None = None,
 ) -> ApprovalRequest:
     """Create a new approval request.
 
-    In development environments with auto_approve_in_dev=True, the request is
-    auto-approved so the workflow can continue without manual intervention.
+    Defaults to ``PENDING`` so human approval is never silently bypassed.
+    Auto-approval only occurs in development mode when explicitly requested
+    (``auto_approve_in_dev=True``) OR when ``SELF_HEALING_APPROVAL_REQUIRED=false``.
     """
     request = ApprovalRequest(
         action_type=action_type,
@@ -134,11 +135,16 @@ def create_approval_request(
         execution_id=execution_id,
     )
 
-    is_dev = getattr(settings, "environment", "development") == "development"
-    if is_dev and auto_approve_in_dev:
+    current_settings = get_settings()
+    is_dev = getattr(current_settings, "environment", "development") == "development"
+    approval_required = bool(getattr(current_settings.self_healing, "approval_required", True))
+    should_auto_approve = is_dev and (
+        auto_approve_in_dev is True or (auto_approve_in_dev is None and not approval_required)
+    )
+    if should_auto_approve:
         request.approve(approver="auto-approver", notes="Auto-approved in development environment")
         logger.info(
-            "Approval auto-approved (dev mode)",
+            "Approval auto-approved (explicit dev override)",
             approval_id=str(request.id),
             action_type=action_type,
         )

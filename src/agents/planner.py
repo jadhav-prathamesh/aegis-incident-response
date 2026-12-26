@@ -261,13 +261,44 @@ async def get_resource_topology(
 async def validate_plan(
     plan: dict[str, Any],
 ) -> dict[str, Any]:
-    """Validate plan against policies and best practices.
+    """Validate remediation plan against safety policies and step graph rules."""
+    from src.core.approval import requires_approval
 
-    This is a stub implementation that always returns valid.
-    Replace with actual policy engine (e.g., OPA, custom rules).
-    """
     logger.info("Validating plan", plan_id=plan.get("plan_id"))
-    return {"valid": True, "warnings": [], "errors": []}
+    errors: list[str] = []
+    warnings: list[str] = []
+    steps = plan.get("steps", [])
+    if not isinstance(steps, list) or not steps:
+        return {"valid": False, "warnings": warnings, "errors": ["Plan contains no remediation steps."]}
+
+    seen_ids: set[str] = set()
+    for step in steps:
+        step_id = str(step.get("step_id", "")).strip()
+        if not step_id:
+            errors.append("Every remediation step must define a non-empty step_id.")
+            continue
+        if step_id in seen_ids:
+            errors.append(f"Duplicate step_id detected: {step_id}")
+        seen_ids.add(step_id)
+
+        action_type = str(step.get("action_type", ""))
+        risk_level = str(step.get("risk_level", "LOW")).upper()
+        if requires_approval(action_type, risk_level) and not step.get("requires_approval", False):
+            errors.append(
+                f"Step '{step_id}' ({action_type}, risk={risk_level}) must set requires_approval=True."
+            )
+        if risk_level in {"HIGH", "CRITICAL"} and not step.get("rollback_action"):
+            warnings.append(
+                f"Step '{step_id}' ({action_type}, risk={risk_level}) has no rollback_action defined."
+            )
+
+    for step in steps:
+        step_id = str(step.get("step_id", ""))
+        for dep in step.get("depends_on", []) or []:
+            if dep not in seen_ids:
+                errors.append(f"Step '{step_id}' depends on unknown step_id '{dep}'.")
+
+    return {"valid": len(errors) == 0, "warnings": warnings, "errors": errors}
 
 
 # Export
