@@ -1,4 +1,4 @@
-"""Approval workflow for high-risk remediation actions."""
+"""Persistent approval workflow for high-risk remediation actions."""
 
 from __future__ import annotations
 
@@ -7,11 +7,25 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid4
 
+from sqlalchemy import select
+
+from src.core.audit import record_audit_event
 from src.core.config import get_settings
+from src.core.database import get_sync_db
+from src.core.db_models import ApprovalRecord
 from src.core.logging import get_logger
+from src.core.metrics import APPROVALS_TOTAL
 
 logger = get_logger(__name__)
 settings = get_settings()
+
+
+def _ensure_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt
 
 
 class ApprovalStatus(StrEnum):
@@ -35,21 +49,28 @@ class ApprovalRequest:
         execution_id: str | None = None,
         requested_by: str = "executor_agent",
         timeout_minutes: int | None = None,
+        request_id: UUID | None = None,
+        status: ApprovalStatus = ApprovalStatus.PENDING,
+        created_at: datetime | None = None,
+        resolved_at: datetime | None = None,
+        resolved_by: str | None = None,
+        rejection_reason: str | None = None,
+        notes: list[dict[str, Any]] | None = None,
     ):
-        self.id: UUID = uuid4()
+        self.id: UUID = request_id or uuid4()
         self.action_type = action_type
         self.target_resource = target_resource
         self.parameters = parameters
         self.incident_id = incident_id
         self.execution_id = execution_id
         self.requested_by = requested_by
-        self.status: ApprovalStatus = ApprovalStatus.PENDING
-        self.created_at: datetime = datetime.now(UTC)
-        self.timeout_minutes = timeout_minutes or settings.agent.default_timeout // 60
-        self.resolved_at: datetime | None = None
-        self.resolved_by: str | None = None
-        self.rejection_reason: str | None = None
-        self.notes: list[dict[str, Any]] = []
+        self.status: ApprovalStatus = status
+        self.created_at: datetime = _ensure_utc(created_at) or datetime.now(UTC)
+        self.timeout_minutes = timeout_minutes or max(1, settings.agent.default_timeout // 60)
+        self.resolved_at: datetime | None = _ensure_utc(resolved_at)
+        self.resolved_by: str | None = resolved_by
+        self.rejection_reason: str | None = rejection_reason
+        self.notes: list[dict[str, Any]] = list(notes or [])
 
     @property
     def is_expired(self) -> bool:
@@ -65,11 +86,13 @@ class ApprovalRequest:
         self.resolved_at = datetime.now(UTC)
         self.resolved_by = approver
         if notes:
-            self.notes.append({
-                "author": approver,
-                "content": notes,
-                "timestamp": self.resolved_at.isoformat(),
-            })
+            self.notes.append(
+                {
+                    "author": approver,
+                    "content": notes,
+                    "timestamp": self.resolved_at.isoformat(),
+                }
+            )
 
     def reject(self, reason: str, rejector: str = "system") -> None:
         """Mark this request as rejected."""
@@ -77,11 +100,13 @@ class ApprovalRequest:
         self.resolved_at = datetime.now(UTC)
         self.resolved_by = rejector
         self.rejection_reason = reason
-        self.notes.append({
-            "author": rejector,
-            "content": f"Rejected: {reason}",
-            "timestamp": self.resolved_at.isoformat(),
-        })
+        self.notes.append(
+            {
+                "author": rejector,
+                "content": f"Rejected: {reason}",
+                "timestamp": self.resolved_at.isoformat(),
+            }
+        )
 
     def timeout(self) -> None:
         """Mark this request as timed out."""
@@ -108,9 +133,44 @@ class ApprovalRequest:
         }
 
 
-# In-memory approval store
-_pending_approvals: dict[UUID, ApprovalRequest] = {}
-_approval_history: list[ApprovalRequest] = []
+def _record_to_request(rec: ApprovalRecord) -> ApprovalRequest:
+    return ApprovalRequest(
+        action_type=rec.action_type,
+        target_resource=rec.target_resource,
+        parameters=dict(rec.parameters or {}),
+        incident_id=rec.incident_id,
+        execution_id=rec.execution_id,
+        requested_by=rec.requested_by,
+        timeout_minutes=rec.timeout_minutes,
+        request_id=UUID(rec.id),
+        status=ApprovalStatus(rec.status),
+        created_at=rec.created_at,
+        resolved_at=rec.resolved_at,
+        resolved_by=rec.resolved_by,
+        rejection_reason=rec.rejection_reason,
+        notes=list(rec.notes or []),
+    )
+
+
+def _persist_request(request: ApprovalRequest) -> None:
+    with get_sync_db() as session:
+        rec = session.get(ApprovalRecord, str(request.id))
+        if rec is None:
+            rec = ApprovalRecord(id=str(request.id))
+            session.add(rec)
+        rec.action_type = request.action_type
+        rec.target_resource = request.target_resource
+        rec.parameters = dict(request.parameters)
+        rec.incident_id = request.incident_id
+        rec.execution_id = request.execution_id
+        rec.requested_by = request.requested_by
+        rec.status = request.status.value
+        rec.timeout_minutes = request.timeout_minutes
+        rec.created_at = request.created_at
+        rec.resolved_at = request.resolved_at
+        rec.resolved_by = request.resolved_by
+        rec.rejection_reason = request.rejection_reason
+        rec.notes = list(request.notes)
 
 
 def create_approval_request(
@@ -121,11 +181,9 @@ def create_approval_request(
     execution_id: str | None = None,
     auto_approve_in_dev: bool | None = None,
 ) -> ApprovalRequest:
-    """Create a new approval request.
+    """Create and persist a new approval request.
 
     Defaults to ``PENDING`` so human approval is never silently bypassed.
-    Auto-approval only occurs in development mode when explicitly requested
-    (``auto_approve_in_dev=True``) OR when ``SELF_HEALING_APPROVAL_REQUIRED=false``.
     """
     request = ApprovalRequest(
         action_type=action_type,
@@ -149,7 +207,6 @@ def create_approval_request(
             action_type=action_type,
         )
     else:
-        _pending_approvals[request.id] = request
         logger.info(
             "Approval request created",
             approval_id=str(request.id),
@@ -157,28 +214,57 @@ def create_approval_request(
             target=target_resource,
         )
 
-    _approval_history.append(request)
+    _persist_request(request)
+    APPROVALS_TOTAL.labels(status=request.status.value).inc()
+    record_audit_event(
+        event_type=f"approval.{request.status.value.lower()}",
+        actor=request.resolved_by or request.requested_by,
+        incident_id=incident_id,
+        details={
+            "approval_id": str(request.id),
+            "action_type": action_type,
+            "target_resource": target_resource,
+        },
+    )
     return request
 
 
 def get_approval_request(approval_id: UUID) -> ApprovalRequest | None:
     """Retrieve an approval request by ID."""
-    if approval_id in _pending_approvals:
-        return _pending_approvals[approval_id]
-    for req in _approval_history:
-        if req.id == approval_id:
-            return req
-    return None
+    with get_sync_db() as session:
+        rec = session.get(ApprovalRecord, str(approval_id))
+        return _record_to_request(rec) if rec is not None else None
 
 
 def list_pending_approvals() -> list[ApprovalRequest]:
-    """List all pending approval requests."""
-    expired = [r for r in _pending_approvals.values() if r.is_expired]
+    """List all unexpired pending approval requests (marking expired rows TIMED_OUT)."""
+    pending: list[ApprovalRequest] = []
+    expired: list[ApprovalRequest] = []
+    with get_sync_db() as session:
+        stmt = (
+            select(ApprovalRecord)
+            .where(ApprovalRecord.status == ApprovalStatus.PENDING.value)
+            .order_by(ApprovalRecord.created_at.desc())
+        )
+        for rec in session.scalars(stmt).all():
+            req = _record_to_request(rec)
+            if req.is_expired:
+                req.timeout()
+                rec.status = req.status.value
+                rec.resolved_at = req.resolved_at
+                expired.append(req)
+            else:
+                pending.append(req)
     for req in expired:
-        req.timeout()
-        _pending_approvals.pop(req.id, None)
+        APPROVALS_TOTAL.labels(status=ApprovalStatus.TIMED_OUT.value).inc()
+    return pending
 
-    return list(_pending_approvals.values())
+
+def list_all_approvals() -> list[ApprovalRequest]:
+    """List all approval requests newest-first."""
+    with get_sync_db() as session:
+        stmt = select(ApprovalRecord).order_by(ApprovalRecord.created_at.desc())
+        return [_record_to_request(rec) for rec in session.scalars(stmt).all()]
 
 
 def approve_request(
@@ -187,14 +273,20 @@ def approve_request(
     notes: str = "",
 ) -> ApprovalRequest | None:
     """Approve a pending request."""
-    request = _pending_approvals.pop(approval_id, None)
-    if request is None:
+    req = get_approval_request(approval_id)
+    if req is None or req.status != ApprovalStatus.PENDING:
         return None
-
-    request.approve(approver=approver, notes=notes)
-    _approval_history.append(request)
+    req.approve(approver=approver, notes=notes)
+    _persist_request(req)
+    APPROVALS_TOTAL.labels(status=ApprovalStatus.APPROVED.value).inc()
+    record_audit_event(
+        event_type="approval.approved",
+        actor=approver,
+        incident_id=req.incident_id,
+        details={"approval_id": str(approval_id), "notes": notes},
+    )
     logger.info("Approval granted", approval_id=str(approval_id), approver=approver)
-    return request
+    return req
 
 
 def reject_request(
@@ -203,14 +295,20 @@ def reject_request(
     rejector: str = "manual",
 ) -> ApprovalRequest | None:
     """Reject a pending request."""
-    request = _pending_approvals.pop(approval_id, None)
-    if request is None:
+    req = get_approval_request(approval_id)
+    if req is None or req.status != ApprovalStatus.PENDING:
         return None
-
-    request.reject(reason=reason, rejector=rejector)
-    _approval_history.append(request)
+    req.reject(reason=reason, rejector=rejector)
+    _persist_request(req)
+    APPROVALS_TOTAL.labels(status=ApprovalStatus.REJECTED.value).inc()
+    record_audit_event(
+        event_type="approval.rejected",
+        actor=rejector,
+        incident_id=req.incident_id,
+        details={"approval_id": str(approval_id), "reason": reason},
+    )
     logger.info("Approval rejected", approval_id=str(approval_id), rejector=rejector, reason=reason)
-    return request
+    return req
 
 
 def requires_approval(action_type: str, risk_level: str = "LOW") -> bool:
@@ -225,7 +323,6 @@ def requires_approval(action_type: str, risk_level: str = "LOW") -> bool:
         "SCALE_DOWN",
         "FLUSH_QUEUE",
     }
-
     if action_type in always_require:
         return True
     return risk_level == "CRITICAL"
