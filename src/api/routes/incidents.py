@@ -162,3 +162,52 @@ async def get_similar_incidents(incident_id: str, limit: int = 5) -> list[dict[s
     if inc is None:
         raise HTTPException(status_code=404, detail="Incident not found")
     return await find_similar(inc, limit=limit)
+
+
+class WorkflowRunRequest(BaseModel):
+    """Optional parameters when triggering the multi-agent workflow."""
+
+    dry_run: bool | None = None
+    log_lines: list[str] | None = None
+    actor: str = "api-user"
+
+
+@router.post("/{incident_id}/run-workflow")
+async def trigger_incident_workflow(
+    incident_id: str, req: WorkflowRunRequest | None = None
+) -> dict[str, Any]:
+    """Execute Orchestrator -> Planner -> Approval Gate -> Executor -> Observer -> Validator."""
+    from src.core.workflow import run_incident_workflow
+
+    payload = req or WorkflowRunRequest()
+    try:
+        return await run_incident_workflow(
+            incident_id,
+            dry_run=payload.dry_run,
+            log_lines=payload.log_lines,
+            actor=payload.actor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/{incident_id}/workflows")
+async def get_incident_workflows(incident_id: str) -> list[dict[str, Any]]:
+    """Return persisted workflow runs for an incident."""
+    from src.core.workflow import list_workflow_runs
+
+    inc = get_incident(incident_id)
+    if inc is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    return list_workflow_runs(incident_id)
+
+
+@router.get("/{incident_id}/audit")
+async def get_incident_audit(incident_id: str) -> list[dict[str, Any]]:
+    """Return append-only audit trail events for an incident."""
+    from src.core.audit import list_audit_events
+
+    inc = get_incident(incident_id)
+    if inc is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    return list_audit_events(incident_id=incident_id)
