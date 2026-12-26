@@ -29,12 +29,23 @@ class ActionDispatcherTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["success"])
         self.assertTrue(result["output"].get("dry_run"))
 
+    async def test_default_is_dry_run_true(self) -> None:
+        result = await dispatch_action(
+            action_type="RESTART_SERVICE",
+            target_resource="api-server",
+            target_resource_type="CONTAINER",
+            parameters={"namespace": "default"},
+        )
+        self.assertTrue(result["success"])
+        self.assertTrue(result["output"].get("dry_run"))
+
     async def test_create_ticket(self) -> None:
         result = await dispatch_action(
             action_type="CREATE_TICKET",
             target_resource="web-server",
             target_resource_type="VM",
             parameters={"title": "Test ticket"},
+            dry_run=False,
         )
         self.assertTrue(result["success"])
         self.assertIn("ticket_number", result["output"])
@@ -45,6 +56,7 @@ class ActionDispatcherTests(unittest.IsolatedAsyncioTestCase):
             target_resource="api",
             target_resource_type="CONTAINER",
             parameters={"channel": "slack", "message": "Test"},
+            dry_run=False,
         )
         self.assertTrue(result["success"])
         self.assertTrue(result["output"].get("notified"))
@@ -55,6 +67,7 @@ class ActionDispatcherTests(unittest.IsolatedAsyncioTestCase):
             target_resource="db-primary",
             target_resource_type="DATABASE",
             parameters={"reason": "Test escalation"},
+            dry_run=False,
         )
         self.assertTrue(result["success"])
         self.assertTrue(result["output"].get("escalated"))
@@ -65,6 +78,7 @@ class ActionDispatcherTests(unittest.IsolatedAsyncioTestCase):
             target_resource="lb-primary",
             target_resource_type="LOAD_BALANCER",
             parameters={"standby_target": "lb-secondary"},
+            dry_run=False,
         )
         self.assertTrue(result["success"])
         self.assertIn("Failover initiated", result["output"]["message"])
@@ -75,6 +89,7 @@ class ActionDispatcherTests(unittest.IsolatedAsyncioTestCase):
             target_resource="redis-cache",
             target_resource_type="CACHE",
             parameters={"host": "localhost", "port": 9999, "pattern": "*"},
+            dry_run=False,
         )
         self.assertTrue(result["success"])
 
@@ -84,6 +99,7 @@ class ActionDispatcherTests(unittest.IsolatedAsyncioTestCase):
             target_resource="test-host",
             target_resource_type="VM",
             parameters={"commands": ["echo hello"]},
+            dry_run=False,
         )
         self.assertTrue(result["success"])
         self.assertIn("diagnostics", result["output"])

@@ -63,6 +63,8 @@ async def analyze_logs(body: dict[str, Any]) -> dict[str, Any]:
     return await analyze_logs_simple(
         resource_ids=body.get("resource_ids", []),
         since_minutes=body.get("since_minutes", 60),
+        error_patterns=body.get("error_patterns"),
+        log_lines=body.get("log_lines"),
     )
 
 

@@ -87,41 +87,58 @@ async def check_incident_compliance(
     incident_id: str,
     execution_id: str | None = None,
 ) -> dict[str, Any]:
-    """Check compliance of incident handling against policies.
+    """Check compliance of incident handling against real stored incident state."""
+    from src.core.incident_store import get_incident
+    from src.core.utils import enum_val
 
-    Verifies that required steps were followed:
-    - Incident was properly documented
-    - Actions were logged
-    - Approvals were obtained for risky actions
-    - SLA timelines were met
-    """
-    violations: list[dict[str, Any]] = []
+    sla_minutes = {"SEV1": 30, "SEV2": 60, "SEV3": 240, "SEV4": 1440, "SEV5": 2880}
+    incident = get_incident(incident_id)
 
-    # Basic compliance rules (extendable)
+    documented = bool(
+        incident is not None
+        and incident.title.strip()
+        and incident.description.strip()
+    )
+    if incident is not None:
+        sev = enum_val(incident.severity)
+        limit_min = sla_minutes.get(sev, 240)
+        end_time = incident.resolved_at or incident.closed_at or datetime.now(UTC)
+        created = incident.created_at
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=UTC)
+        elapsed_min = (end_time - created).total_seconds() / 60.0
+        timeline_met = elapsed_min <= limit_min
+        timeline_desc = f"Handled in {elapsed_min:.1f}m (SLA limit {limit_min}m for {sev})"
+    else:
+        timeline_met = False
+        timeline_desc = f"Incident '{incident_id}' not found in store"
+
     rules = [
         {
             "name": "incident_documented",
-            "description": "Incident has title and description",
-            "passed": True,
+            "description": "Incident exists with non-empty title and description",
+            "passed": documented,
         },
         {
             "name": "actions_logged",
-            "description": "All actions are logged for audit",
+            "description": "Execution ID recorded for audit traceability",
             "passed": bool(execution_id),
         },
-        {"name": "timeline_met", "description": "Incident handled within SLA", "passed": True},
+        {
+            "name": "timeline_met",
+            "description": timeline_desc,
+            "passed": timeline_met,
+        },
     ]
 
-    for rule in rules:
-        if not rule["passed"]:
-            violations.append(rule)
+    violations = [rule for rule in rules if not rule["passed"]]
 
     return {
         "compliant": len(violations) == 0,
         "summary": (
             "All compliance checks passed"
             if not violations
-            else f"{len(violations)} violations found"
+            else f"{len(violations)} violation(s) found"
         ),
         "rules_checked": len(rules),
         "rules_passed": len(rules) - len(violations),
@@ -149,11 +166,11 @@ async def compare_resource_baselines(
         )
         cpu_result = await query_prometheus(cpu_query)
 
-        # Query historical baseline (same query but 24h range)
+        # Query historical baseline (same query with explicit 1m subquery resolution)
         baseline_query = (
-            f'avg_over_time(100 - (avg(rate('
-            f'node_cpu_seconds_total{{mode="idle",instance="{resource_id}"}}[5m])))'
-            f'[{baseline_window_hours}h:])'
+            f'avg_over_time((100 - (avg(rate('
+            f'node_cpu_seconds_total{{mode="idle",instance="{resource_id}"}}[5m])) * 100))'
+            f'[{baseline_window_hours}h:1m])'
         )
         baseline_result = await query_prometheus(baseline_query)
 

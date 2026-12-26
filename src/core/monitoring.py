@@ -212,12 +212,15 @@ async def analyze_logs_simple(
     resource_ids: list[str],
     since_minutes: int = 60,
     error_patterns: list[str] | None = None,
+    log_lines: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Analyse logs for common error patterns.
+    """Analyse provided log lines for common error patterns.
 
-    This is a lightweight analysis that checks for known error signatures.
-    In production this would connect to Elasticsearch / Loki / CloudWatch.
+    Returns ``status="unknown"`` when no log lines are provided instead of
+    falsely reporting ``"healthy"``.
     """
+    import re
+
     if error_patterns is None:
         error_patterns = [
             "ERROR",
@@ -229,13 +232,53 @@ async def analyze_logs_simple(
             "panic",
         ]
 
+    if not log_lines:
+        return {
+            "status": "unknown",
+            "summary": "No log lines supplied for analysis (configure a log source or pass log_lines)",
+            "resources_checked": resource_ids,
+            "patterns_monitored": error_patterns,
+            "since_minutes": since_minutes,
+            "lines_scanned": 0,
+            "anomalies": [],
+        }
+
+    compiled = {pat: re.compile(re.escape(pat), re.IGNORECASE) for pat in error_patterns}
+    counts: dict[str, int] = {}
+    samples: dict[str, list[str]] = {}
+    for line in log_lines:
+        for pat, rx in compiled.items():
+            if rx.search(line):
+                counts[pat] = counts.get(pat, 0) + 1
+                samples.setdefault(pat, [])
+                if len(samples[pat]) < 3:
+                    samples[pat].append(line[:240])
+
+    anomalies = [
+        {"pattern": pat, "count": count, "samples": samples[pat]}
+        for pat, count in sorted(counts.items(), key=lambda kv: -kv[1])
+    ]
+    total_hits = sum(counts.values())
+    critical_hits = sum(counts.get(p, 0) for p in ("FATAL", "OOMKilled", "panic"))
+    if critical_hits > 0 or total_hits >= 5:
+        status = "unhealthy"
+    elif total_hits > 0:
+        status = "degraded"
+    else:
+        status = "healthy"
+
     return {
-        "status": "healthy",
-        "summary": "No anomalies detected in log analysis",
+        "status": status,
+        "summary": (
+            f"Scanned {len(log_lines)} log lines: {total_hits} pattern match(es) across {len(anomalies)} pattern(s)"
+            if total_hits
+            else f"Scanned {len(log_lines)} log lines: no anomalies detected"
+        ),
         "resources_checked": resource_ids,
         "patterns_monitored": error_patterns,
         "since_minutes": since_minutes,
-        "anomalies": [],
+        "lines_scanned": len(log_lines),
+        "anomalies": anomalies,
     }
 
 

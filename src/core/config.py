@@ -12,6 +12,9 @@ class DatabaseSettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="DB_")
 
+    driver: str = Field(default="sqlite+aiosqlite")
+    url_override: str | None = Field(default=None, alias="DB_URL")
+    sqlite_path: str = Field(default="data/aegis.db")
     host: str = Field(default="localhost")
     port: int = Field(default=5432)
     username: str = Field(default="postgres")
@@ -25,14 +28,39 @@ class DatabaseSettings(BaseSettings):
     ssl_mode: str = Field(default="prefer")
 
     @property
+    def is_sqlite(self) -> bool:
+        """Return True when configured URL/driver uses SQLite."""
+        if self.url_override:
+            return self.url_override.startswith("sqlite")
+        return self.driver.startswith("sqlite")
+
+    @property
     def url(self) -> str:
         """Async database URL for SQLAlchemy."""
-        return f"postgresql+asyncpg://{self.username}:{self.password}@{self.host}:{self.port}/{self.database}?sslmode={self.ssl_mode}"
+        if self.url_override:
+            return self.url_override
+        if self.driver.startswith("sqlite"):
+            return f"{self.driver}:///{self.sqlite_path}"
+        return (
+            f"{self.driver}://{self.username}:{self.password}"
+            f"@{self.host}:{self.port}/{self.database}?sslmode={self.ssl_mode}"
+        )
 
     @property
     def sync_url(self) -> str:
-        """Synchronous database URL for migrations."""
-        return f"postgresql://{self.username}:{self.password}@{self.host}:{self.port}/{self.database}?sslmode={self.ssl_mode}"
+        """Synchronous database URL for migrations and sync helpers."""
+        if self.url_override:
+            return (
+                self.url_override
+                .replace("+aiosqlite", "")
+                .replace("+asyncpg", "")
+            )
+        if self.driver.startswith("sqlite"):
+            return f"sqlite:///{self.sqlite_path}"
+        return (
+            f"postgresql://{self.username}:{self.password}"
+            f"@{self.host}:{self.port}/{self.database}?sslmode={self.ssl_mode}"
+        )
 
 
 class RedisSettings(BaseSettings):
@@ -68,7 +96,7 @@ class VectorDBSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="VECTOR_DB_")
 
     provider: str = Field(default="pgvector")  # chroma, pgvector
-    embedding_dimension: int = Field(default=4096)
+    embedding_dimension: int = Field(default=1536)
     embedding_model: str = Field(default="text-embedding-3-small")
     collection_name: str = Field(default="knowledge_base")
 
@@ -143,6 +171,8 @@ class SecuritySettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SECURITY_")
 
     secret_key: str = Field(default="change-me-in-production")
+    api_key: str = Field(default="")
+    require_auth_in_prod: bool = Field(default=True)
     algorithm: str = Field(default="HS256")
     access_token_expire_minutes: int = Field(default=30)
     refresh_token_expire_days: int = Field(default=7)
@@ -217,6 +247,7 @@ class IntegrationSettings(BaseSettings):
     pagerduty_enabled: bool = Field(default=False)
     pagerduty_api_key: str = Field(default="")
     pagerduty_service_id: str = Field(default="")
+    pagerduty_secret: str = Field(default="")
 
     # Slack
     slack_enabled: bool = Field(default=False)
@@ -320,6 +351,18 @@ class StorageSettings(BaseSettings):
     backup_storage: str = Field(default="s3")  # s3, local
 
 
+class SelfHealingSettings(BaseSettings):
+    """Self-healing safety configuration."""
+
+    model_config = SettingsConfigDict(env_prefix="SELF_HEALING_")
+
+    enabled: bool = Field(default=True)
+    dry_run: bool = Field(default=True)
+    approval_required: bool = Field(default=True)
+    max_actions_per_incident: int = Field(default=5, ge=1)
+    allow_custom_scripts: bool = Field(default=False)
+
+
 class FeatureFlagsSettings(BaseSettings):
     """Feature flags for gradual rollouts."""
 
@@ -357,6 +400,7 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO")
     log_format: str = Field(default="json")
     api_prefix: str = Field(default="/api/v1")
+    api_url: str = Field(default="")
     host: str = Field(default="0.0.0.0")
     port: int = Field(default=8000)
     workers: int = Field(default=4)
@@ -372,6 +416,7 @@ class Settings(BaseSettings):
     integration: IntegrationSettings = Field(default_factory=IntegrationSettings)
     kubernetes: KubernetesSettings = Field(default_factory=KubernetesSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
+    self_healing: SelfHealingSettings = Field(default_factory=SelfHealingSettings)
     features: FeatureFlagsSettings = Field(default_factory=FeatureFlagsSettings)
 
     @field_validator("database", mode="before")
@@ -463,6 +508,15 @@ class Settings(BaseSettings):
         if isinstance(v, dict):
             return StorageSettings(**v)
         return StorageSettings()
+
+    @field_validator("self_healing", mode="before")
+    @classmethod
+    def _validate_self_healing(cls, v: Any) -> SelfHealingSettings:
+        if isinstance(v, SelfHealingSettings):
+            return v
+        if isinstance(v, dict):
+            return SelfHealingSettings(**v)
+        return SelfHealingSettings()
 
     @field_validator("features", mode="before")
     @classmethod
